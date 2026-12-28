@@ -1,0 +1,71 @@
+name: Publish test standings
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate an empty test season
+        shell: python
+        run: |
+          import os
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          revision = int(os.environ["GITHUB_RUN_NUMBER"])
+          utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          modes = ("standard", "traditional", "total")
+          houses = ("gryffindor", "ravenclaw", "slytherin", "hufflepuff")
+          stats = ("goals", "assists", "saves", "kos", "catches", "steals", "wins", "points")
+          # H has appearances, draws, points against, then the eight stats above.
+          # Each G is an empty player leaderboard. TEST has no aliases or matches.
+          rows = [["H", mode, house] + [0] * 11 for mode in modes for house in houses]
+          rows += [["G", mode, stat, 0] for mode in modes for stat in stats]
+          header = ["VRCQ1", revision, "TEST", utc, 0, 24, 12]
+          end = ["END", revision, len(rows)]
+          data = "".join("\t".join(map(str, row)) + "\n" for row in [header, *rows, end])
+          if len(rows) != 36 or len(data.encode("utf-8")) > 32768:
+              raise ValueError("Unexpected test file size or row count")
+
+          site = Path("site")
+          (site / "v1").mkdir(parents=True)
+          (site / "v1" / "standings.txt").write_bytes(data.encode("utf-8"))
+          (site / "index.html").write_text(f"""<!doctype html>
+          <html lang="en"><meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>VRC Quidditch | Standings test</title>
+          <style>body{{background:#092525;color:#fff5dc;font:1.1rem/1.6 system-ui;
+          margin:10vh auto;padding:0 6%;max-width:40rem}}a{{color:#ffdb8c}}</style>
+          <h1>VRC Quidditch</h1><p>Standings test · Revision {revision}</p>
+          <p>Empty test season published at {utc}. This file contains no match results.</p>
+          <a href="v1/standings.txt">Open the standings file</a></html>
+          """, encoding="utf-8")
+
+      - name: Upload only the generated site
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+          retention-days: 1
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.release.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: release
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
