@@ -42,12 +42,13 @@ jobs:
           (site / "index.html").write_text(f"""<!doctype html>
           <html lang="en"><meta charset="utf-8">
           <meta name="viewport" content="width=device-width,initial-scale=1">
+          <meta name="robots" content="noindex, nofollow, nosnippet">
           <title>VRC Quidditch | Standings test</title>
           <style>body{{background:#092525;color:#fff5dc;font:1.1rem/1.6 system-ui;
-          margin:10vh auto;padding:0 6%;max-width:40rem}}a{{color:#ffdb8c}}</style>
+          margin:10vh auto;padding:0 6%;max-width:40rem}}</style>
           <h1>VRC Quidditch</h1><p>Standings test · Revision {revision}</p>
           <p>Empty test season published at {utc}. This file contains no match results.</p>
-          <a href="v1/standings.txt">Open the standings file</a></html>
+          </html>
           """, encoding="utf-8")
 
       - name: Upload only the generated site
